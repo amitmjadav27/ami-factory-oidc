@@ -23,7 +23,7 @@ GitHub Actions
 Checkout Repository
       │
       ▼
-Configure AWS Credentials
+Configure AWS Credentials (OIDC)
       │
       ▼
 Packer Build
@@ -69,7 +69,7 @@ Output New AMI ID
 
 ### AWS
 
-Create an IAM User or IAM Role with permissions to:
+Create an IAM Role with permissions to:
 
 * Launch EC2 Instances
 * Create AMIs
@@ -83,18 +83,35 @@ Example permissions:
 
 For production environments, use least-privilege policies.
 
+#### Setup GitHub OIDC with AWS
+
+1. **Create an IAM Role for GitHub OIDC:**
+   - Go to IAM → Roles → Create Role
+   - Select "Web identity" as the trusted entity type
+   - Choose "OpenID Connect (OIDC)"
+   - Provider URL: `https://token.actions.githubusercontent.com`
+   - Audience: `sts.amazonaws.com`
+   - Add your GitHub repository as a condition: `token.actions.githubusercontent.com:sub:repo:amitmjadav27/ami-factory-oidc:ref:refs/heads/main`
+
+2. **Attach Permissions:**
+   - Attach IAM policies with EC2 and AMI permissions to this role
+
+3. **Note the Role ARN:**
+   - Copy the ARN of the created role (e.g., `arn:aws:iam::123456789012:role/github-oidc-role`)
+
 ---
 
 ### GitHub Secrets
 
-Configure the following repository secrets:
+Configure the following repository secret:
 
-| Secret Name           | Description           |
-| --------------------- | --------------------- |
-| AWS_ACCESS_KEY_ID     | AWS Access Key        |
-| AWS_SECRET_ACCESS_KEY | AWS Secret Access Key |
+| Secret Name   | Description                           |
+| ------------- | ------------------------------------- |
+| AWS_ROLE_ARN  | AWS IAM Role ARN for OIDC (from above)|
 
 Repository Settings → Secrets and Variables → Actions
+
+**Note:** AWS Access Key ID and Secret Access Key are NOT required when using GitHub OIDC.
 
 ---
 
@@ -134,14 +151,17 @@ Actions → Build Linux AMI → Run Workflow
 ## Workflow Steps
 
 1. Checkout Source Code
-2. Configure AWS Credentials
-3. Install Packer
-4. Validate Packer Template
-5. Launch Temporary Builder Instance
-6. Install Software
-7. Create AMI
-8. Generate Manifest File
-9. Display New AMI ID
+2. Configure AWS Credentials (via GitHub OIDC)
+3. Verify AWS Identity
+4. Install Ansible
+5. Setup Packer
+6. Packer Init
+7. Validate Packer Template
+8. Launch Temporary Builder Instance
+9. Install Software
+10. Create AMI
+11. Generate Manifest File
+12. Display New AMI ID
 
 ---
 
@@ -213,14 +233,13 @@ Verify:
 * IAM permissions
 * Base AMI accessibility
 
-### Authentication Issues
+### OIDC Authentication Issues
 
-Verify GitHub Secrets:
+Verify:
 
-```text
-AWS_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY
-```
+* AWS Role ARN is correct and set in GitHub Secrets
+* GitHub OIDC trust relationship is configured properly
+* Role has correct permissions for EC2 and AMI operations
 
 ---
 
@@ -232,7 +251,7 @@ This project demonstrates:
 * AWS AMI Creation
 * GitHub Actions CI/CD
 * Packer Fundamentals
-* AWS Authentication
+* AWS Authentication with GitHub OIDC
 * DevOps Pipeline Migration Concepts
 
 ---
